@@ -1,44 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import './App.css'
 
-const MAX_CHARACTERS = 500
+const MAX_CHARACTERS = 10000
 
 function App() {
   const [text, setText] = useState('')
-  const [voices, setVoices] = useState([])
-  const [language, setLanguage] = useState('en-US')
-  const [voice, setVoice] = useState('')
   const [audioUrl, setAudioUrl] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    fetch('/api/voices')
-      .then((response) => {
-        if (!response.ok) throw new Error('Could not load voices')
-        return response.json()
-      })
-      .then((data) => {
-        setVoices(data.voices)
-        const firstEnglish = data.voices.find((item) => item.language === 'en-US')
-        if (firstEnglish) setVoice(firstEnglish.name)
-      })
-      .catch(() => setError('Unable to connect to the server'))
-  }, [])
-
-  const languages = useMemo(
-    () => voices.filter((item, index, list) => list.findIndex((entry) => entry.language === item.language) === index),
-    [voices],
-  )
-  const availableVoices = voices.filter((item) => item.language === language)
   const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0
-
-  function handleLanguageChange(nextLanguage) {
-    setLanguage(nextLanguage)
-    const firstVoice = voices.find((item) => item.language === nextLanguage)
-    setVoice(firstVoice?.name || '')
-    setError('')
-  }
 
   async function generateSpeech(event) {
     event.preventDefault()
@@ -59,7 +30,7 @@ function App() {
       const response = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, language, voice }),
+        body: JSON.stringify({ text }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Speech generation failed')
@@ -105,8 +76,8 @@ function App() {
               id="speech-text"
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder="Type or paste text here..."
-              maxLength={MAX_CHARACTERS + 100}
+              placeholder="Type or paste text in any language..."
+              maxLength={MAX_CHARACTERS}
             />
             <div className="text-meta">
               <span>{wordCount} words</span>
@@ -116,31 +87,8 @@ function App() {
             </div>
           </div>
 
-          <div className="selectors">
-            <label>
-              <span className="field-label">Language</span>
-              <select value={language} onChange={(event) => handleLanguageChange(event.target.value)}>
-                {languages.map((item) => (
-                  <option key={item.language} value={item.language}>
-                    {item.language === 'en-US' ? 'English (US)'
-                      : item.language === 'hi-IN' ? 'Hindi'
-                      : item.language === 'gu-IN' ? 'Gujarati'
-                      : item.language === 'mr-IN' ? 'Marathi'
-                      : item.language === 'es-ES' ? 'Spanish'
-                      : item.language === 'fr-FR' ? 'French'
-                      : 'German'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="field-label">Voice</span>
-              <select value={voice} onChange={(event) => setVoice(event.target.value)}>
-                {availableVoices.map((item) => (
-                  <option key={item.name} value={item.name}>{item.name}</option>
-                ))}
-              </select>
-            </label>
+          <div className="auto-detect-note">
+            Language is detected automatically. Mixed-language text is handled segment by segment.
           </div>
 
           {error && <div className="error-message" role="alert">{error}</div>}
@@ -160,7 +108,7 @@ function App() {
                 ))}
               </div>
               <audio controls src={audioUrl} />
-              <a className="download-button" href={audioUrl} download>
+              <a className="download-button" href={audioUrl} download="voxify-speech.mp3">
                 Download MP3
               </a>
             </div>
